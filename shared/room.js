@@ -1,7 +1,8 @@
 import { MAX_ENERGY, EMITTERS, newCharge, fire, startReload, trim, settle, damageFor, ZONES } from './engine.js';
 import { validLook } from './aim.js';
 
-export const MAX_PLAYERS = 6;
+export const MAX_PLAYERS = 10;
+export const MIN_PLAYERS = { solo: 2, teams: 4 };
 export const COUNTDOWN = 5000;
 export const MATCH_MS = 5 * 60_000;
 export const GRACE_MS = 15_000;
@@ -62,7 +63,7 @@ export class Room {
 
   canStart() {
     const ps = [...this.players.values()];
-    return ps.length >= 2 && ps.every((p) => p.look && (p.ready || p.id === this.hostId))
+    return ps.length >= MIN_PLAYERS[this.mode] && ps.every((p) => p.look && (p.ready || p.id === this.hostId))
       && (this.mode === 'solo' || new Set(ps.map((p) => p.team)).size === 2);
   }
 

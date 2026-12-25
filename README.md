@@ -1,10 +1,10 @@
 # Wickrush
 
-Light tag for 2-6 people using phone cameras. Point your lantern at a friend and flash. It runs in the browser on iPhone and Android.
+Laser tag for 2-10 people using phone cameras. Point your gun at a friend and shoot. It runs in the browser on iPhone and Android.
 
 **Play online: https://msami936.github.io/wickrush/**
 
-Wickrush is an original game with its own name, art, sounds and code.
+Wickrush is an original game with its own name, sounds and code. The gun photos are public-domain pictures from Wikimedia Commons, listed under [Photos](#photos).
 
 ## Play online
 
@@ -28,22 +28,23 @@ The first match needs internet on each phone to fetch the person-detection model
 
 Ammo is always unlimited. The host picks how it works in the room, and the menu setting covers practice:
 
-- **With reloads** (default): the last flash starts a reload by itself, and there is always another.
-- **No reloading**: keep flashing without ever stopping. Fire rate limits still apply.
+- **With reloads** (default): the last shot starts a reload by itself, and there is always another.
+- **No reloading**: keep shooting without ever stopping. Fire rate limits still apply.
 
 With reloads on:
 
-- Tap the charge counter to reload early.
+- Tap the bullet counter to reload early.
 - Tap again while the marker is on gold to finish at once. You get one try per reload, and a miss costs nothing.
 
-The server runs the same rules as the phones and has the final say on charge, fire rate and energy.
+The server runs the same rules as the phones and has the final say on ammo, fire rate and energy.
 
 ## Rules
 
+- Everyone for themselves takes 2 to 10 players. Two teams takes 4 to 10, with at least one player on each side.
 - 100 energy. Head hits do the most, body hits are normal, arms and legs do the least. No single hit puts anyone out.
 - Last player or team standing wins. After five minutes, the most energy wins.
-- Practice is 60 seconds of lighting moths by turning the phone. On a computer, drag to look, Space to flash, R to reload, Shift to steady.
-- Sparks unlock lanterns and are saved in the browser. There are no purchases, ads or accounts.
+- Practice is 60 seconds of shooting moths by turning the phone. On a computer, drag to look, Space to shoot, R to reload, Shift to steady.
+- Sparks unlock guns and are saved in the browser. There are no purchases, ads or accounts.
 
 ## Limits
 
@@ -61,3 +62,18 @@ The server runs the same rules as the phones and has the final say on charge, fi
 | `shared/` | Rules, aiming and rooms, used by phones and server |
 | `server/` | HTTP server and live updates |
 | `public/` | The game itself |
+
+## Photos
+
+All public domain, from [Wikimedia Commons](https://commons.wikimedia.org), with the backgrounds removed.
+
+| In the game | Commons file | By |
+| --- | --- | --- |
+| Pistol | Glock 17 (transparent background).jpg | US Bureau of Alcohol, Tobacco, Firearms and Explosives (ATF) |
+| Carbine | M4A1 Carbine.jpg | Jeff Johnson, Naval Surface Warfare Center |
+| Revolver | Smith and Wesson Model 64.jpg | ATF |
+| Assault rifle | PEO M16A4 Rifle.jpg | PEO Soldier, US Army |
+| Sniper | PEO M24 SWS-01.jpg | PEO Soldier, US Army |
+| Shotgun | Mossberg 590.jpg | ATF |
+| Machine gun | M249 Automatic Rifle.jpg | US Air Force |
+| Heavy sniper | Barrett M82.jpg | ATF |

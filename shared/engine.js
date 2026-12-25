@@ -2,7 +2,7 @@
 // clock, so phones and the server run exactly the same code.
 
 export const MAX_ENERGY = 100;
-export const HIT_CAP = 60; // no single hit can put out a full lantern
+export const HIT_CAP = 60; // no single hit can put out a player on full energy
 export const ZONES = { crown: 1.5, core: 1, limb: 0.6 };
 export const TRIM_WINDOW = [0.45, 0.65];
 
@@ -10,18 +10,18 @@ const E = (id, name, family, dmg, interval, mag, reload, auto, cost, note, reach
   ({ id, name, family, dmg, interval, mag, reload, auto, cost, note, reach });
 
 export const EMITTERS = [
-  E('taper', 'Taper', 'spark', 14, 260, 12, 1400, false, 0, 'Quick to refill, easy to learn'),
-  E('flicker', 'Flicker', 'stream', 6, 100, 30, 1900, true, 0, 'Hold for a steady ribbon of light'),
-  E('matchhead', 'Matchhead', 'spark', 20, 380, 8, 1500, false, 90, 'Fewer flashes, harder ones'),
-  E('cinder', 'Cinder', 'stream', 9, 150, 24, 2000, true, 100, 'Slow stream with some weight'),
-  E('beacon', 'Beacon', 'lance', 38, 1100, 5, 2400, false, 120, 'One bright line at a time'),
-  E('harvest', 'Harvest', 'flare', 26, 800, 6, 2200, false, 160, 'Wide glow that forgives a loose aim', 1.8),
-  E('chorus', 'Chorus', 'stream', 5, 75, 45, 2700, true, 220, 'Deep charge, long refill'),
-  E('comet', 'Comet', 'lance', 45, 1400, 4, 2600, false, 260, 'The heaviest flash. Make it count'),
+  E('taper', 'Pistol', 'pistol', 14, 260, 12, 1400, false, 0, 'Quick to reload, easy to learn'),
+  E('flicker', 'Carbine', 'auto', 6, 100, 30, 1900, true, 0, 'Hold to keep firing'),
+  E('matchhead', 'Revolver', 'pistol', 20, 380, 8, 1500, false, 90, 'Fewer shots, harder ones'),
+  E('cinder', 'Assault rifle', 'auto', 9, 150, 24, 2000, true, 100, 'Slower automatic with some weight'),
+  E('beacon', 'Sniper', 'sniper', 38, 1100, 5, 2400, false, 120, 'One careful shot at a time'),
+  E('harvest', 'Shotgun', 'shotgun', 26, 800, 6, 2200, false, 160, 'Wide spread that forgives a loose aim', 1.8),
+  E('chorus', 'Machine gun', 'auto', 5, 75, 45, 2700, true, 220, 'Big magazine, long reload'),
+  E('comet', 'Heavy sniper', 'sniper', 45, 1400, 4, 2600, false, 260, 'The hardest hit. Make it count'),
 ];
 export const emitter = (id) => EMITTERS.find((e) => e.id === id) ?? EMITTERS[0];
 
-/** `endless` lanterns never spend charge, so they never need a refill. */
+/** `endless` guns never spend charge, so they never need a refill. */
 export function newCharge(id, endless = false) {
   const e = emitter(id);
   return { id: e.id, ammo: e.mag, endless, nextAt: 0, reloadFrom: null, reloadUntil: null, trimmed: false };

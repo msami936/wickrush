@@ -15,7 +15,7 @@ const MOUNTS = [
 ];
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json',
+  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json',
 };
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_ROOMS = 500;

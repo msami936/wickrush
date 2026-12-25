@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wickrush</title>
-<meta name="description" content="Light tag with your phone camera and a few friends.">
+<meta name="description" content="Laser tag with your phone camera and a few friends.">
 <meta name="theme-color" content="#17302b">
 <link rel="icon" href="icon.svg">
 <link rel="manifest" href="app.webmanifest">
@@ -12,10 +12,10 @@
 </head>
 <body>
 <main id="menu" class="screen">
-  <header><h1>Wick<br>rush</h1><canvas id="hero" width="360" height="300" aria-hidden="true"></canvas></header>
-  <p class="lede">Your phone is the lantern. Point it at a friend and flash.</p>
+  <header><h1>Wick<br>rush</h1><img id="hero" src="guns/flicker.webp" alt="" width="760" height="295"></header>
+  <p class="lede">Your phone is the gun. Point it at a friend and shoot.</p>
   <label>Your name <input id="name" maxlength="14" autocomplete="nickname"></label>
-  <button id="shelf-open" class="row"><span>Lantern</span><b id="equipped"></b></button>
+  <button id="shelf-open" class="row"><span>Gun</span><b id="equipped"></b></button>
   <button id="ammo-mode" class="row"><span>Ammo</span><b></b></button>
   <div class="stack">
     <button id="create" class="main">Start a room</button>
@@ -26,7 +26,7 @@
 </main>
 
 <main id="shelf" class="screen" hidden>
-  <div class="bar"><h2>Lanterns</h2><b id="sparks"></b></div>
+  <div class="bar"><h2>Guns</h2><b id="sparks"></b></div>
   <ul id="emitters"></ul>
   <button id="shelf-close" class="main">Done</button>
 </main>
@@ -35,6 +35,7 @@
   <div class="bar"><h2>Room</h2><b id="room-code" class="code"></b></div>
   <p class="quiet">Friends open this same address and enter the code. Then scan each other so the game knows who is who.</p>
   <div id="modes" class="seg"><button data-mode="solo">Everyone for themselves</button><button data-mode="teams">Two teams</button></div>
+  <p id="mode-note" class="quiet"></p>
   <button id="room-ammo" class="row"><span>Ammo</span><b></b></button>
   <ul id="players"></ul>
   <button id="team">Switch team</button>
@@ -52,8 +53,8 @@
     <p id="msg" role="status"></p>
     <div class="controls">
       <button id="steady">Steady</button>
-      <button id="reload"><span id="ammo"></span><small id="ammo-note"></small><i id="track"><em></em><u></u></i></button>
-      <button id="fire">Flash</button>
+      <button id="reload"><canvas id="ammo-icon" aria-hidden="true"></canvas><span id="ammo"></span><small id="ammo-note"></small><i id="track"><em></em><u></u></i></button>
+      <button id="fire">Shoot</button>
     </div>
   </div>
 </main>
@@ -72,6 +73,7 @@
   <p>The camera picture is read on this phone and never sent to anyone. Scanning a player shares only the colours of their clothes with the room.</p>
   <button id="safety-ok" class="main">Turn on camera</button>
 </dialog>
+<div id="dead" role="alert" hidden><b>DEAD</b><span>Step aside and watch</span></div>
 <div id="toast" role="alert" hidden></div>
 <script type="module" src="js/app.js"></script>
 </body>

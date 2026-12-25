@@ -1,15 +1,22 @@
 import { EMITTERS, emitter, newCharge, fire, settle, startReload, trim, reloadProgress, MAX_ENERGY } from '../shared/engine.js';
 import { recognise, averageLook, likeness, TOO_ALIKE } from '../shared/aim.js';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../shared/room.js';
 import { Link } from './net.js';
 import { Vision } from './vision.js';
 import { Practice, PRACTICE_MS } from './practice.js';
-import { Fx, lantern } from './fx.js';
+import { Fx, photo, loadGun, bullet } from './fx.js';
 import { sfx, wake } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-const TINTS = ['#f4b73c', '#7fb8d8', '#e58a6f', '#9cc97a', '#c9a3d9', '#f5ead0'];
+const TINTS = ['#f4b73c', '#7fb8d8', '#e58a6f', '#9cc97a', '#c9a3d9', '#f5ead0', '#e85d9c', '#4fc7b5', '#8d8cf0', '#b08a5b'];
 const dot = (tint) => { const d = el('span', { className: 'dot' }); d.style.background = TINTS[tint]; return d; };
+/** Paints a small still picture and returns its canvas. */
+function picture(canvas, w, h, paint) {
+  canvas.width = w * 2; canvas.height = h * 2;
+  const g = canvas.getContext('2d'); g.scale(2, 2); g.translate(w / 2, h / 2); paint(g);
+  return canvas;
+}
 const ammoText = (endless) => (endless ? 'Unlimited, no reloading' : 'Unlimited, with reloads');
 
 // ---------- saved profile ----------
@@ -41,8 +48,9 @@ function shelf() {
       if (!owned) { me.sparks -= e.cost; me.owned.push(e.id); }
       me.emitter = e.id; save(); shelf();
     };
-    return el('li', {}, el('h3', { textContent: e.name }), el('p', { textContent: e.note }),
-      el('p', { textContent: `Strength ${e.dmg} · ${e.mag} flashes · ${(e.reload / 1000).toFixed(1)} s refill` }), b);
+    const art = el('img', { src: photo(e.id), alt: '', loading: 'lazy' });
+    return el('li', {}, art, el('h3', { textContent: e.name }), el('p', { textContent: e.note }),
+      el('p', { textContent: `Strength ${e.dmg} · ${e.mag} bullets · ${(e.reload / 1000).toFixed(1)} s reload` }), b);
   }));
 }
 
@@ -79,19 +87,19 @@ const say = (text, ms = 900) => { message = { text, until: Date.now() + ms }; };
 function begin(kind, id) {
   game?.practice?.stop();
   game = { kind, charge: newCharge(id, kind === 'practice' ? me.endless : room.endless), practice: kind === 'practice' ? new Practice($('play')) : null, endsAt: Date.now() + PRACTICE_MS, wasReloading: false };
-  holding = steady = false; lastEnergy = MAX_ENERGY; say('');
+  holding = steady = false; lastEnergy = MAX_ENERGY; fx.splats = []; fx.hurtAt = 0; say(''); sfx.ready(emitter(id).family); loadGun(id);
   $('play').classList.remove('scanning'); $('quit').textContent = 'Leave';
   show('play');
 }
 const canPlay = () => game && game.kind !== 'scan' && screen === 'play' && (game.kind === 'practice' || (room?.phase === 'live' && self()?.alive));
 const self = () => room?.players.find((p) => p.id === link?.id);
 
-function flash() {
+function shoot() {
   if (!canPlay()) return;
   const now = Date.now(), c = game.charge, e = emitter(c.id);
   const shot = fire(c, now);
   if (!shot.ok) { if (shot.why !== 'cooling' && !holding) sfx.empty(); return; }
-  fx.shotAt = now; sfx.flash(e.family); navigator.vibrate?.(12);
+  fx.shoot(now); sfx.shot(e.family); navigator.vibrate?.(12);
   if (c.reloadUntil !== null) reloadStarted();
   if (game.practice) { if (game.practice.flash(c.id, now)) { fx.hitAt = now; sfx.hit(); } return; }
   const act = { t: 'shot' }, seen = vision.target(now, e.reach);
@@ -113,7 +121,7 @@ function reloadTap() {
     if (c.trimmed) return;
     const good = trim(c, now);
     link?.send({ t: 'trim' });
-    if (good) { game.wasReloading = false; sfx.trim(); say('Clean trim!'); } else sfx.empty();
+    if (good) { game.wasReloading = false; sfx.trim(); say('Quick reload!'); } else sfx.empty();
   } else if (startReload(c, now)) { link?.send({ t: 'reload' }); reloadStarted(); }
 }
 
@@ -136,7 +144,7 @@ function frame(t) {
   if (game.kind === 'scan') return scanFrame(now);
   const c = settle(game.charge, now), e = emitter(c.id);
   if (game.wasReloading && c.reloadUntil === null) { game.wasReloading = false; sfx.full(); }
-  if (holding && e.auto) flash();
+  if (holding && e.auto) shoot();
   let locked = false, tags = [];
   if (game.practice) {
     game.practice.step(dt, now);
@@ -148,7 +156,7 @@ function frame(t) {
     tags = tagsFor(now);
   }
   const p = reloadProgress(c, now);
-  fx.draw(now, { family: e.family, level: c.ammo / e.mag, reload: p, steady, locked, practice: game.practice, tags, video: $('cam') });
+  fx.draw(now, { id: e.id, family: e.family, reload: p, steady, locked, practice: game.practice, energy: game.practice ? MAX_ENERGY : self()?.energy ?? MAX_ENERGY, tags, video: $('cam') });
   hud(now, c, e, p);
 }
 
@@ -171,8 +179,7 @@ function hud(now, c, e, p) {
   let text = now < message.until ? message.text : '';
   if (counting) { text = String(Math.max(1, Math.ceil((game.startsAt - now) / 1000))); if ($('msg').textContent !== text) sfx.tick(); }
   else if (!text && game.kind === 'match') {
-    if (!self()?.alive) text = 'You\'re out. Step aside and watch.';
-    else if (vision.stream && !vision.model) text = 'Getting person detection ready…';
+    if (vision.stream && !vision.model) text = 'Getting person detection ready…';
   }
   set($('msg'), text);
 }
@@ -182,7 +189,7 @@ function endPractice() {
   game.practice.stop(); game = null; release();
   me.sparks += earned; const record = score > me.best; if (record) me.best = score; save();
   $('verdict').textContent = record ? 'New best!' : 'Time\'s up';
-  $('scores').replaceChildren(el('li', {}, dot(0), el('span', { textContent: 'Moths lit' }), el('b', { textContent: score })));
+  $('scores').replaceChildren(el('li', {}, dot(0), el('span', { textContent: 'Moths hit' }), el('b', { textContent: score })));
   $('earned').textContent = `You earned ${earned} sparks.`;
   $('again').hidden = false; $('again').textContent = 'Play again'; $('again').onclick = practise;
   show('results');
@@ -200,11 +207,13 @@ async function enter(path, extra = {}) {
   }
   catch (e) { link = null; release(); toast(e.status ? e.message : 'Can\'t reach the game server. Check you\'re on the same network.'); }
 }
-function home() { link?.leave(); link = room = null; game?.practice?.stop(); game = null; release(); show('menu'); }
+function home() { revive(); link?.leave(); link = room = null; game?.practice?.stop(); game = null; release(); show('menu'); }
 
 function onState(s) {
   const was = room?.phase;
   room = s;
+  if (was === 'live' && lastEnergy > 0 && !self().alive) die();
+  else if (s.phase === 'lobby' || s.phase === 'countdown') revive();
   if (s.phase === 'lobby') {
     if (game?.kind === 'scan' && s.players.some((p) => p.id === game.id)) return;
     game = null; if (screen !== 'lobby') show('lobby'); lobby(); return;
@@ -214,17 +223,27 @@ function onState(s) {
   if (s.phase === 'results') { if (was !== 'results') results(was === 'live'); else controls(); return; }
   game.startsAt = Date.now() + s.startsIn; game.endsAt = Date.now() + (s.phase === 'live' ? s.endsIn : 0);
   const energy = self().energy;
-  if (energy < lastEnergy) { fx.hurtAt = Date.now(); sfx.hurt(); navigator.vibrate?.([60, 40, 60]); }
+  if (energy < lastEnergy) { fx.hurt(Date.now(), lastEnergy - energy); sfx.hurt(); navigator.vibrate?.([60, 40, 60]); }
   lastEnergy = energy;
   $('rivals').replaceChildren(...s.players.filter((p) => p.id !== link.id).map((p) =>
     el('li', { className: p.alive ? '' : 'out' }, dot(p.tint), `${p.name} ${p.energy}`)));
 }
 
+// The match can end on the same hit, so DEAD stays up for a moment over the results too.
+let deadTimer;
+function die() {
+  lastEnergy = 0; holding = false; sfx.dead(); navigator.vibrate?.([200, 80, 400]);
+  $('dead').hidden = false;
+  clearTimeout(deadTimer);
+  if (room.phase === 'results') deadTimer = setTimeout(revive, 2500);
+}
+function revive() { clearTimeout(deadTimer); $('dead').hidden = true; }
+
 function onFx(events) {
   for (const e of events) {
     const name = (id) => room?.players.find((p) => p.id === id)?.name ?? 'Player';
-    if (e.t === 'hit' && e.by === link.id) { fx.hitAt = Date.now(); sfx.hit(); say(`${e.zone === 'crown' ? 'Crown' : e.zone === 'core' ? 'Core' : 'Limb'} ${e.dmg}`, 600); }
-    if (e.t === 'out') say(`${name(e.to)} is out`, 1500);
+    if (e.t === 'hit' && e.by === link.id) { fx.hitAt = Date.now(); sfx.hit(); say(`${e.zone === 'crown' ? 'Head' : e.zone === 'core' ? 'Body' : 'Limb'} ${e.dmg}`, 600); }
+    if (e.t === 'out' && e.to !== link.id) say(`${name(e.to)} is out`, 1500);
   }
 }
 
@@ -232,6 +251,8 @@ function lobby() {
   const host = room.hostId === link.id, mine = self();
   $('room-code').textContent = room.code;
   for (const b of $('modes').children) { b.setAttribute('aria-pressed', b.dataset.mode === room.mode); b.disabled = !host; }
+  const short = MIN_PLAYERS[room.mode] - room.players.length;
+  $('mode-note').textContent = `${MIN_PLAYERS[room.mode]} to ${MAX_PLAYERS} players. ${room.players.length} here now.`;
   $('players').replaceChildren(...room.players.map((p) => el('li', {}, dot(p.tint),
     el('span', {}, p.name, el('br'), el('small', { textContent: `${status(p)} · ${emitter(p.emitter).name} · ${p.wins} wins${room.mode === 'teams' ? ` · ${p.team ? 'Tide' : 'Ember'}` : ''}` })),
     p.id === link.id ? el('small', { textContent: p.look ? 'Scanned' : 'Not scanned yet' })
@@ -242,7 +263,7 @@ function lobby() {
   $('go').disabled = host && !room.canStart;
   const unseen = room.players.filter((p) => !p.look).map((p) => (p === mine ? 'you' : p.name));
   const waiting = room.players.filter((p) => !p.ready && p.id !== room.hostId).length;
-  $('lobby-note').textContent = room.players.length < 2 ? 'Waiting for one more player.'
+  $('lobby-note').textContent = short > 0 ? `Waiting for ${short} more player${short > 1 ? 's' : ''}.`
     : unseen.length ? `Still to be scanned: ${unseen.join(', ')}.` : alike() ? `${alike()} are dressed alike. Swap a jacket and rescan, or hits may be missed.` : waiting ? `Waiting for ${waiting} to be ready.`
       : host && !room.canStart ? 'Both teams need a player.' : host ? 'Everyone is ready.' : 'Waiting for the host to start.';
 }
@@ -290,6 +311,7 @@ function scanFrame(now) {
 }
 
 function results(earnedNow) {
+  if (!$('dead').hidden) { clearTimeout(deadTimer); deadTimer = setTimeout(revive, 2500); }
   game = null;
   const mine = self(), w = room.winner;
   const won = !!w && (room.mode === 'teams' ? w.team === mine.team : w.id === mine.id);
@@ -331,7 +353,7 @@ function hold(button, down, up) {
   button.addEventListener('pointerdown', (e) => { e.preventDefault(); button.setPointerCapture(e.pointerId); button.classList.add('on'); down(); });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, end);
 }
-const press = () => { holding = false; flash(); holding = true; };
+const press = () => { holding = false; shoot(); holding = true; };
 hold($('fire'), press, () => { holding = false; });
 hold($('steady'), () => { steady = true; }, () => { steady = false; });
 hold($('reload'), reloadTap, () => {});
@@ -349,7 +371,6 @@ document.addEventListener('visibilitychange', async () => {
   if (vision.stream) { $('cam').play().catch(() => {}); try { lock = await navigator.wakeLock?.request('screen'); } catch { /* optional */ } }
 });
 
-const hero = $('hero').getContext('2d');
-[['spark', 70, 170, -0.16], ['lance', 180, 215, 0.03], ['flare', 285, 160, 0.18]].forEach(([f, x, y, a]) => { hero.save(); hero.translate(x, y); hero.rotate(a); lantern(hero, f); hero.restore(); });
+picture($('ammo-icon'), 14, 26, (g) => bullet(g, 24));
 menu();
 requestAnimationFrame(frame);

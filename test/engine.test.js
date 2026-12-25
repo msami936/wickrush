@@ -58,7 +58,7 @@ test('aim finds crown, core, limb and a miss', () => {
   assert.equal(z(.05, .9), null);
 });
 
-test('an endless lantern keeps firing and never reloads', () => {
+test('an endless gun keeps firing and never reloads', () => {
   const c = newCharge('comet', true);
   for (let i = 0; i < 200; i++) assert.ok(fire(c, i * 1400).ok);
   assert.equal(c.reloadUntil, null);

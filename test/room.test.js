@@ -82,3 +82,12 @@ test('no-reload rooms never run dry, and only the host can switch', () => {
   other.act('b', { t: 'endless', on: true }, 0);
   assert.equal(other.endless, false);
 });
+
+test('solo takes 2 to 10 players and two teams takes 4 to 10', () => {
+  const r = new Room('TEST');
+  for (let i = 0; i < 10; i++) assert.equal(r.join({ id: `p${i}` }, 0), null);
+  assert.match(r.join({ id: 'p10' }, 0), /full/);
+  assert.equal(new Set([...r.players.values()].map((p) => p.tint)).size, 10);
+  for (const [n, mode] of [[2, 'solo'], [10, 'solo'], [4, 'teams'], [10, 'teams']]) assert.equal(live(n, mode).players.size, n);
+  for (const [n, mode] of [[1, 'solo'], [3, 'teams']]) assert.throws(() => live(n, mode), { code: 'ERR_ASSERTION' });
+});
