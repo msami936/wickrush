@@ -1,0 +1,19 @@
+{
+  "name": "wickrush",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Camera light-tag for phones on the same network",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js --http",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "selfsigned": "^5.5.0"
+  }
+}

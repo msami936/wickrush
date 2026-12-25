@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wickrush</title>
+<meta name="description" content="Light tag with your phone camera and a few friends.">
+<meta name="theme-color" content="#17302b">
+<link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="menu" class="screen">
+  <header><h1>Wick<br>rush</h1><canvas id="hero" width="360" height="300" aria-hidden="true"></canvas></header>
+  <p class="lede">Your phone is the lantern. Point it at a friend and flash.</p>
+  <label>Your name <input id="name" maxlength="14" autocomplete="nickname"></label>
+  <fieldset><legend>Shirt colour you're wearing</legend><div id="vests" class="vests"></div></fieldset>
+  <button id="shelf-open" class="row"><span>Lantern</span><b id="equipped"></b></button>
+  <div class="stack">
+    <button id="create" class="main">Start a room</button>
+    <form id="join"><input id="code" aria-label="Room code" placeholder="Code" maxlength="4" autocapitalize="characters" autocomplete="off"><button>Join room</button></form>
+    <button id="practice">Practise on moths</button>
+  </div>
+  <p id="stats" class="quiet"></p>
+</main>
+
+<main id="shelf" class="screen" hidden>
+  <div class="bar"><h2>Lanterns</h2><b id="sparks"></b></div>
+  <ul id="emitters"></ul>
+  <button id="shelf-close" class="main">Done</button>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <div class="bar"><h2>Room</h2><b id="room-code" class="code"></b></div>
+  <p class="quiet">Friends open this same address and enter the code. Wear the shirt colour shown by your name.</p>
+  <div id="modes" class="seg"><button data-mode="solo">Everyone for themselves</button><button data-mode="teams">Two teams</button></div>
+  <ul id="players"></ul>
+  <button id="team">Switch team</button>
+  <button id="go" class="main"></button>
+  <p id="lobby-note" class="quiet" role="status"></p>
+  <button id="leave" class="plain">Leave room</button>
+</main>
+
+<main id="play" hidden>
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="fx"></canvas>
+  <div id="hud">
+    <div class="top"><div id="energy"><i></i><span></span></div><b id="clock"></b><button id="quit" class="plain">Leave</button></div>
+    <ul id="rivals"></ul>
+    <p id="msg" role="status"></p>
+    <div class="controls">
+      <button id="steady">Steady</button>
+      <button id="reload"><span id="ammo"></span><small id="ammo-note"></small><i id="track"><em></em><u></u></i></button>
+      <button id="fire">Flash</button>
+    </div>
+  </div>
+</main>
+
+<main id="results" class="screen" hidden>
+  <h2 id="verdict"></h2>
+  <ul id="scores"></ul>
+  <p id="earned" class="quiet"></p>
+  <button id="again" class="main">Play again</button>
+  <button id="results-leave" class="plain">Back to menu</button>
+</main>
+
+<dialog id="safety">
+  <h2>Before you play</h2>
+  <p>Clear the floor and walk, don't run. Stay away from roads, stairs, balconies and water. Look up from the screen often.</p>
+  <p>The camera picture is read on this phone and never sent to anyone.</p>
+  <button id="safety-ok" class="main">Turn on camera</button>
+</dialog>
+<div id="toast" role="alert" hidden></div>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
