@@ -1,5 +1,5 @@
 import { EMITTERS, emitter, newCharge, fire, settle, startReload, trim, reloadProgress, MAX_ENERGY } from '/shared/engine.js';
-import { VESTS, whoIs } from '/shared/aim.js';
+import { recognise, averageLook, likeness, TOO_ALIKE } from '/shared/aim.js';
 import { Link } from './net.js';
 import { Vision } from './vision.js';
 import { Practice, PRACTICE_MS } from './practice.js';
@@ -8,10 +8,12 @@ import { sfx, wake } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-const dot = (vest) => { const d = el('span', { className: 'dot', title: vest }); d.style.background = VESTS[vest]; return d; };
+const TINTS = ['#f4b73c', '#7fb8d8', '#e58a6f', '#9cc97a', '#c9a3d9', '#f5ead0'];
+const dot = (tint) => { const d = el('span', { className: 'dot' }); d.style.background = TINTS[tint]; return d; };
+const ammoText = (endless) => (endless ? 'Unlimited, no reloading' : 'Unlimited, with reloads');
 
 // ---------- saved profile ----------
-const fresh = { name: '', vest: 'red', emitter: 'taper', owned: ['taper', 'flicker'], sparks: 0, best: 0, wins: 0, safe: false };
+const fresh = { name: '', endless: false, emitter: 'taper', owned: ['taper', 'flicker'], sparks: 0, best: 0, wins: 0, safe: false };
 let me = { ...fresh };
 try { me = { ...fresh, ...JSON.parse(localStorage.getItem('wickrush')) }; } catch { /* start fresh */ }
 const save = () => { try { localStorage.setItem('wickrush', JSON.stringify(me)); } catch { /* private mode */ } };
@@ -27,11 +29,7 @@ function menu() {
   $('name').value = me.name;
   $('equipped').textContent = emitter(me.emitter).name;
   $('stats').textContent = `${me.wins} wins · practice best ${me.best} · ${me.sparks} sparks`;
-  $('vests').replaceChildren(...Object.entries(VESTS).map(([vest, hex]) => {
-    const b = el('button', { type: 'button', title: vest, onclick: () => { me.vest = vest; save(); menu(); } });
-    b.style.background = hex; b.setAttribute('aria-label', vest); b.setAttribute('aria-pressed', me.vest === vest);
-    return b;
-  }));
+  $('ammo-mode').lastElementChild.textContent = ammoText(me.endless);
 }
 
 function shelf() {
@@ -80,11 +78,12 @@ const say = (text, ms = 900) => { message = { text, until: Date.now() + ms }; };
 
 function begin(kind, id) {
   game?.practice?.stop();
-  game = { kind, charge: newCharge(id), practice: kind === 'practice' ? new Practice($('play')) : null, endsAt: Date.now() + PRACTICE_MS, wasReloading: false };
+  game = { kind, charge: newCharge(id, kind === 'practice' ? me.endless : room.endless), practice: kind === 'practice' ? new Practice($('play')) : null, endsAt: Date.now() + PRACTICE_MS, wasReloading: false };
   holding = steady = false; lastEnergy = MAX_ENERGY; say('');
+  $('play').classList.remove('scanning'); $('quit').textContent = 'Leave';
   show('play');
 }
-const canPlay = () => game && screen === 'play' && (game.kind === 'practice' || (room?.phase === 'live' && self()?.alive));
+const canPlay = () => game && game.kind !== 'scan' && screen === 'play' && (game.kind === 'practice' || (room?.phase === 'live' && self()?.alive));
 const self = () => room?.players.find((p) => p.id === link?.id);
 
 function flash() {
@@ -97,8 +96,9 @@ function flash() {
   if (game.practice) { if (game.practice.flash(c.id, now)) { fx.hitAt = now; sfx.hit(); } return; }
   const act = { t: 'shot' }, seen = vision.target(now, e.reach);
   if (seen) {
-    const who = whoIs(seen.colour, room.players.filter((p) => p.id !== link.id));
-    if (!who) say('Can\'t read that shirt');
+    const who = known(seen.person);
+    if (!who) say('Not recognised');
+    else if (!who.alive) say(`${who.name} is already out`);
     else if (room.mode === 'teams' && who.team === self().team) say('That\'s your team');
     else Object.assign(act, { target: who.id, zone: seen.zone });
   }
@@ -132,27 +132,31 @@ function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (t - before) / 1000); before = t;
   if (screen !== 'play' || !game) return;
-  const now = Date.now(), c = settle(game.charge, now), e = emitter(c.id);
+  const now = Date.now();
+  if (game.kind === 'scan') return scanFrame(now);
+  const c = settle(game.charge, now), e = emitter(c.id);
   if (game.wasReloading && c.reloadUntil === null) { game.wasReloading = false; sfx.full(); }
   if (holding && e.auto) flash();
-  let locked = false;
+  let locked = false, tags = [];
   if (game.practice) {
     game.practice.step(dt, now);
     if (now >= game.endsAt) return endPractice();
   } else {
     try { vision.look(now); } catch { /* a dropped camera frame is harmless */ }
-    locked = !!vision.target(now, e.reach);
+    const aimed = vision.target(now, e.reach);
+    locked = !!aimed && !!known(aimed.person);
+    tags = tagsFor(now);
   }
   const p = reloadProgress(c, now);
-  fx.draw(now, { family: e.family, level: c.ammo / e.mag, reload: p, steady, locked, practice: game.practice });
+  fx.draw(now, { family: e.family, level: c.ammo / e.mag, reload: p, steady, locked, practice: game.practice, tags, video: $('cam') });
   hud(now, c, e, p);
 }
 
 const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 function hud(now, c, e, p) {
   $('cam').style.transform = steady ? 'scale(1.6)' : '';
-  set($('ammo'), p === null ? `${c.ammo} / ${e.mag}` : 'Refilling');
-  set($('ammo-note'), p === null ? (c.ammo < e.mag ? 'Tap to refill' : 'Full') : c.trimmed ? 'Almost there' : 'Tap on gold');
+  set($('ammo'), c.endless ? '∞' : p === null ? `${c.ammo} / ∞` : 'Reloading');
+  set($('ammo-note'), c.endless ? 'Never runs out' : p === null ? (c.ammo < e.mag ? 'Tap to reload' : 'Full') : c.trimmed ? 'Almost there' : 'Tap on gold');
   $('reload').classList.toggle('busy', p !== null);
   $('track').classList.toggle('used', c.trimmed);
   $('track').lastElementChild.style.left = `${(p ?? 0) * 100}%`;
@@ -178,7 +182,7 @@ function endPractice() {
   game.practice.stop(); game = null; release();
   me.sparks += earned; const record = score > me.best; if (record) me.best = score; save();
   $('verdict').textContent = record ? 'New best!' : 'Time\'s up';
-  $('scores').replaceChildren(el('li', {}, dot(me.vest), el('span', { textContent: 'Moths lit' }), el('b', { textContent: score })));
+  $('scores').replaceChildren(el('li', {}, dot(0), el('span', { textContent: 'Moths lit' }), el('b', { textContent: score })));
   $('earned').textContent = `You earned ${earned} sparks.`;
   $('again').hidden = false; $('again').textContent = 'Play again'; $('again').onclick = practise;
   show('results');
@@ -190,7 +194,10 @@ async function enter(path, extra = {}) {
   link?.leave();
   const next = new Link({ state: onState, fx: onFx, charge: syncCharge, lost: (why) => { toast(why); home(); } });
   if (!await prepare(true)) return;
-  try { link = next; await next.enter(path, { name: me.name, vest: me.vest, emitter: me.emitter, ...extra }); }
+  try {
+    link = next; await next.enter(path, { name: me.name, emitter: me.emitter, ...extra });
+    if (path === '/api/create' && me.endless) link.send({ t: 'endless', on: true });
+  }
   catch (e) { link = null; release(); toast(e.status ? e.message : 'Can\'t reach the game server. Check you\'re on the same network.'); }
 }
 function home() { link?.leave(); link = room = null; game?.practice?.stop(); game = null; release(); show('menu'); }
@@ -198,7 +205,10 @@ function home() { link?.leave(); link = room = null; game?.practice?.stop(); gam
 function onState(s) {
   const was = room?.phase;
   room = s;
-  if (s.phase === 'lobby') { game = null; if (screen !== 'lobby') show('lobby'); lobby(); return; }
+  if (s.phase === 'lobby') {
+    if (game?.kind === 'scan' && s.players.some((p) => p.id === game.id)) return;
+    game = null; if (screen !== 'lobby') show('lobby'); lobby(); return;
+  }
   if (s.phase === 'countdown' && (was !== 'countdown' || !game)) begin('match', self().emitter);
   if (s.phase === 'live' && (was !== 'live' || !game)) { begin('match', self().emitter); if (was) say('Go!'); }
   if (s.phase === 'results') { if (was !== 'results') results(was === 'live'); else controls(); return; }
@@ -207,7 +217,7 @@ function onState(s) {
   if (energy < lastEnergy) { fx.hurtAt = Date.now(); sfx.hurt(); navigator.vibrate?.([60, 40, 60]); }
   lastEnergy = energy;
   $('rivals').replaceChildren(...s.players.filter((p) => p.id !== link.id).map((p) =>
-    el('li', { className: p.alive ? '' : 'out' }, dot(p.vest), `${p.name} ${p.energy}`)));
+    el('li', { className: p.alive ? '' : 'out' }, dot(p.tint), `${p.name} ${p.energy}`)));
 }
 
 function onFx(events) {
@@ -222,16 +232,61 @@ function lobby() {
   const host = room.hostId === link.id, mine = self();
   $('room-code').textContent = room.code;
   for (const b of $('modes').children) { b.setAttribute('aria-pressed', b.dataset.mode === room.mode); b.disabled = !host; }
-  $('players').replaceChildren(...room.players.map((p) => el('li', {}, dot(p.vest),
-    el('span', {}, p.name, el('br'), el('small', { textContent: `${p.vest} shirt · ${emitter(p.emitter).name} · ${p.wins} wins${room.mode === 'teams' ? ` · ${p.team ? 'Tide' : 'Ember'}` : ''}` })),
-    el('small', { textContent: !p.online ? 'Reconnecting' : p.id === room.hostId ? 'Host' : p.ready ? 'Ready' : 'Not ready' }))));
+  $('players').replaceChildren(...room.players.map((p) => el('li', {}, dot(p.tint),
+    el('span', {}, p.name, el('br'), el('small', { textContent: `${status(p)} · ${emitter(p.emitter).name} · ${p.wins} wins${room.mode === 'teams' ? ` · ${p.team ? 'Tide' : 'Ember'}` : ''}` })),
+    p.id === link.id ? el('small', { textContent: p.look ? 'Scanned' : 'Not scanned yet' })
+      : el('button', { textContent: p.look ? 'Rescan' : 'Scan', className: p.look ? '' : 'todo', onclick: () => startScan(p.id) }))));
+  $('room-ammo').lastElementChild.textContent = ammoText(room.endless); $('room-ammo').disabled = !host;
   $('team').hidden = room.mode !== 'teams';
   $('go').textContent = host ? 'Start match' : mine.ready ? 'Not ready after all' : 'I\'m ready';
   $('go').disabled = host && !room.canStart;
+  const unseen = room.players.filter((p) => !p.look).map((p) => (p === mine ? 'you' : p.name));
   const waiting = room.players.filter((p) => !p.ready && p.id !== room.hostId).length;
-  $('lobby-note').textContent = mine.vest !== me.vest ? `${me.vest} was taken, so you are ${mine.vest}. Change shirts or rejoin with another colour.`
-    : room.players.length < 2 ? 'Waiting for one more player.' : waiting ? `Waiting for ${waiting} to be ready.`
+  $('lobby-note').textContent = room.players.length < 2 ? 'Waiting for one more player.'
+    : unseen.length ? `Still to be scanned: ${unseen.join(', ')}.` : alike() ? `${alike()} are dressed alike. Swap a jacket and rescan, or hits may be missed.` : waiting ? `Waiting for ${waiting} to be ready.`
       : host && !room.canStart ? 'Both teams need a player.' : host ? 'Everyone is ready.' : 'Waiting for the host to start.';
+}
+
+const status = (p) => (!p.online ? 'Reconnecting' : p.id === room.hostId ? 'Host' : p.ready ? 'Ready' : 'Not ready');
+function alike() {
+  const ps = room.players.filter((p) => p.look);
+  for (const a of ps) for (const b of ps) if (a.id < b.id && likeness(a.look, b.look) > TOO_ALIKE) return `${a.name} and ${b.name}`;
+  return '';
+}
+
+// ---------- scanning ----------
+const SAMPLES = 12;
+const known = (person) => (person.look ? recognise(person.look, room.players.filter((p) => p.id !== link.id)) : null);
+function tagsFor(now) {
+  if (now - vision.at > 300) return [];
+  return vision.people.flatMap((person) => {
+    const who = person.box && known(person);
+    return who ? [{ box: person.box, name: who.alive ? who.name : `${who.name} (out)`, colour: TINTS[who.tint] }] : [];
+  });
+}
+
+function startScan(id) {
+  if (!vision.stream) return toast('Scanning needs the camera. Allow it in browser settings, then rejoin.');
+  game = { kind: 'scan', id, looks: [], at: 0 };
+  $('play').classList.add('scanning'); $('quit').textContent = 'Cancel'; $('msg').classList.remove('count');
+  $('cam').style.transform = '';
+  show('play');
+}
+function endScan() { game = null; show('lobby'); lobby(); }
+
+function scanFrame(now) {
+  const who = room.players.find((p) => p.id === game.id);
+  if (!who) return endScan();
+  try { vision.look(now); } catch { /* a dropped camera frame is harmless */ }
+  const aimed = vision.target(now, 1.3), ok = !!aimed?.person.look;
+  if (ok && vision.at !== game.at) { game.at = vision.at; game.looks.push(aimed.person.look); }
+  const tags = ok && aimed.person.box ? [{ box: aimed.person.box, name: who.name, colour: TINTS[who.tint] }] : [];
+  fx.scan(now, tags, $('cam'), game.looks.length / SAMPLES, ok);
+  set($('msg'), !vision.model ? 'Getting person detection ready…' : ok ? 'Hold steady…' : `Point at ${who.name}, head to knees in view`);
+  if (game.looks.length < SAMPLES) return;
+  link.send({ t: 'scan', id: who.id, look: averageLook(game.looks) });
+  sfx.trim(); navigator.vibrate?.(40); toast(`${who.name} is scanned.`);
+  endScan();
 }
 
 function results(earnedNow) {
@@ -245,7 +300,7 @@ function results(earnedNow) {
     me.sparks += earned; if (won) me.wins++; save();
     $('earned').textContent = `You earned ${earned} sparks.`;
   }
-  $('scores').replaceChildren(...[...room.players].sort((a, b) => b.wins - a.wins || b.outs - a.outs).map((p) => el('li', {}, dot(p.vest),
+  $('scores').replaceChildren(...[...room.players].sort((a, b) => b.wins - a.wins || b.outs - a.outs).map((p) => el('li', {}, dot(p.tint),
     el('span', {}, p.name, el('br'), el('small', { textContent: `${p.outs} out · ${p.shots ? Math.round((100 * p.hits) / p.shots) : 0}% on target` })),
     el('b', { textContent: `${p.wins} won` }))));
   controls();
@@ -266,7 +321,10 @@ $('practice').onclick = practise;
 for (const b of $('modes').children) b.onclick = () => link.send({ t: 'mode', mode: b.dataset.mode });
 $('team').onclick = () => link.send({ t: 'team' });
 $('go').onclick = () => { wake(); link.send(room.hostId === link.id ? { t: 'start' } : { t: 'ready', on: !self().ready }); };
-$('leave').onclick = $('quit').onclick = $('results-leave').onclick = home;
+$('leave').onclick = $('results-leave').onclick = home;
+$('quit').onclick = () => (game?.kind === 'scan' ? endScan() : home());
+$('ammo-mode').onclick = () => { me.endless = !me.endless; save(); menu(); };
+$('room-ammo').onclick = () => link.send({ t: 'endless', on: !room.endless });
 
 function hold(button, down, up) {
   const end = () => { button.classList.remove('on'); up(); };

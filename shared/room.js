@@ -1,5 +1,5 @@
 import { MAX_ENERGY, EMITTERS, newCharge, fire, startReload, trim, settle, damageFor, ZONES } from './engine.js';
-import { VESTS } from './aim.js';
+import { validLook } from './aim.js';
 
 export const MAX_PLAYERS = 6;
 export const COUNTDOWN = 5000;
@@ -7,23 +7,22 @@ export const MATCH_MS = 5 * 60_000;
 export const GRACE_MS = 15_000;
 const SLACK = 120; // network jitter allowed on fire rate and refill end, in ms
 const TRIM_LEEWAY = 0.12;
-const vests = Object.keys(VESTS);
 
 export class Room {
   constructor(code, countdown = COUNTDOWN) {
     this.countdown = countdown;
-    Object.assign(this, { code, mode: 'solo', phase: 'lobby', hostId: null, winner: null, startsAt: 0, endsAt: 0 });
+    Object.assign(this, { code, mode: 'solo', endless: false, phase: 'lobby', hostId: null, winner: null, startsAt: 0, endsAt: 0 });
     this.players = new Map();
     this.events = [];
     this.dirty = true;
   }
 
-  join({ id, name, vest, emitter }, now) {
+  join({ id, name, emitter }, now) {
     if (this.phase !== 'lobby') return 'That match has already started. Join when it ends.';
     if (this.players.size >= MAX_PLAYERS) return 'That room is full.';
     const p = {
       id, name: String(name ?? '').trim().slice(0, 14) || 'Player',
-      vest: this.freeVest(vest), team: this.players.size % 2, emitter: 'taper',
+      tint: this.freeTint(), look: null, team: this.players.size % 2, emitter: 'taper',
       ready: false, energy: MAX_ENERGY, alive: true, online: false, offlineSince: now,
       shots: 0, hits: 0, outs: 0, wins: 0, charge: newCharge('taper'),
     };
@@ -34,9 +33,9 @@ export class Room {
     return null;
   }
 
-  freeVest(want) {
-    const used = new Set([...this.players.values()].map((p) => p.vest));
-    return vests.includes(want) && !used.has(want) ? want : vests.find((v) => !used.has(v));
+  freeTint() {
+    const used = new Set([...this.players.values()].map((p) => p.tint));
+    for (let i = 0; ; i++) if (!used.has(i)) return i;
   }
 
   setEmitter(p, id) {
@@ -63,7 +62,7 @@ export class Room {
 
   canStart() {
     const ps = [...this.players.values()];
-    return ps.length >= 2 && ps.every((p) => p.ready || p.id === this.hostId)
+    return ps.length >= 2 && ps.every((p) => p.look && (p.ready || p.id === this.hostId))
       && (this.mode === 'solo' || new Set(ps.map((p) => p.team)).size === 2);
   }
 
@@ -79,7 +78,10 @@ export class Room {
     const host = p.id === this.hostId;
     if (a.t === 'ready') p.ready = !!a.on;
     else if (a.t === 'emitter') this.setEmitter(p, a.id);
-    else if (a.t === 'vest' && vests.includes(a.vest) && ![...this.players.values()].some((o) => o.vest === a.vest)) p.vest = a.vest;
+    else if (a.t === 'scan') {
+      const o = this.players.get(a.id);
+      if (o && o !== p && validLook(a.look)) o.look = a.look.map((v) => Math.round(v * 1000) / 1000);
+    } else if (a.t === 'endless' && host) this.endless = !!a.on;
     else if (a.t === 'team') p.team = p.team ? 0 : 1;
     else if (a.t === 'mode' && host) this.mode = a.mode === 'teams' ? 'teams' : 'solo';
     else if (a.t === 'start' && host && this.canStart()) {
@@ -148,7 +150,7 @@ export class Room {
   }
 
   reset(p) {
-    Object.assign(p, { ready: false, energy: MAX_ENERGY, alive: true, shots: 0, hits: 0, outs: 0, charge: newCharge(p.emitter) });
+    Object.assign(p, { ready: false, energy: MAX_ENERGY, alive: true, shots: 0, hits: 0, outs: 0, charge: newCharge(p.emitter, this.endless) });
   }
 
   tick(now) {
@@ -171,7 +173,7 @@ export class Room {
 
   view(now) {
     return {
-      code: this.code, mode: this.mode, phase: this.phase, hostId: this.hostId, winner: this.winner,
+      code: this.code, mode: this.mode, endless: this.endless, phase: this.phase, hostId: this.hostId, winner: this.winner,
       startsIn: this.startsAt - now, endsIn: this.endsAt - now, canStart: this.canStart(),
       players: [...this.players.values()].map(({ charge, offlineSince, ...p }) => p),
     };

@@ -21,9 +21,10 @@ export const EMITTERS = [
 ];
 export const emitter = (id) => EMITTERS.find((e) => e.id === id) ?? EMITTERS[0];
 
-export function newCharge(id) {
+/** `endless` lanterns never spend charge, so they never need a refill. */
+export function newCharge(id, endless = false) {
   const e = emitter(id);
-  return { id: e.id, ammo: e.mag, nextAt: 0, reloadFrom: null, reloadUntil: null, trimmed: false };
+  return { id: e.id, ammo: e.mag, endless, nextAt: 0, reloadFrom: null, reloadUntil: null, trimmed: false };
 }
 
 /** Completes a refill whose time has passed. Time-based, so a paused tab can't get stuck. */
@@ -54,7 +55,7 @@ export function fire(c, now, slack = 0) {
   if (c.reloadUntil !== null) return { ok: false, why: 'reloading' };
   if (c.ammo <= 0) { startReload(c, now); return { ok: false, why: 'empty' }; }
   if (now + slack < c.nextAt) return { ok: false, why: 'cooling' };
-  c.ammo -= 1;
+  if (!c.endless) c.ammo -= 1;
   c.nextAt = Math.max(c.nextAt, now) + emitter(c.id).interval;
   if (c.ammo === 0) startReload(c, now);
   return { ok: true };

@@ -42,29 +42,59 @@ export function zoneAt(landmarks, width, height, reach = 1, at = { x: 0.5, y: 0.
   return null;
 }
 
-export const VESTS = {
-  red: '#e2402f', yellow: '#f3bd2e', green: '#3f9b57', blue: '#3c74c9', white: '#f7f1e3', black: '#26252b',
-};
+// ---------- recognising scanned players by their clothes ----------
+// A "look" is 30 numbers: how much of each colour is on the top half (15) and
+// legs (15). It holds no picture and nothing about faces.
+export const LOOK_SIZE = 30;
+const HUES = 12, HALF = 15;
+const GREYS = [0.15, 0.5, 0.85];
 
-/** Names the shirt colour of an average RGB sample, or null if it's between colours. */
-export function shirtColour(r, g, b) {
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  const v = max / 255, s = max ? d / max : 0;
-  if (v < 0.2) return 'black';
-  if (s < 0.22) return v > 0.55 ? 'white' : v < 0.35 ? 'black' : null;
-  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  h = (h * 60 + 360) % 360;
-  if (h < 20 || h > 335) return 'red';
-  if (h >= 32 && h < 70) return 'yellow';
-  if (h >= 80 && h < 170) return 'green';
-  if (h >= 190 && h < 260) return 'blue';
-  return null;
+/** Colour make-up of RGBA pixels. Neighbouring bins share, so small lighting shifts matter less. */
+export function colours(pixels) {
+  const bins = new Array(HALF).fill(0);
+  const n = pixels.length / 4;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b), v = max / 255, s = max ? d / max : 0;
+    const tint = Math.min(1, Math.max(0, (s - 0.15) / 0.2)) * Math.min(1, Math.max(0, (v - 0.12) / 0.12));
+    if (tint > 0) {
+      const h = (max === r ? (g - b) / d : max === g ? (b - r) / d + 2 : (r - g) / d + 4) / 6;
+      const at = (((h % 1) + 1) % 1) * HUES, low = Math.floor(at) % HUES, part = at - Math.floor(at);
+      bins[low] += tint * (1 - part) / n;
+      bins[(low + 1) % HUES] += tint * part / n;
+    }
+    const k = v < GREYS[1] ? 0 : 1;
+    const part = Math.min(1, Math.max(0, (v - GREYS[k]) / 0.35));
+    bins[HUES + k] += (1 - tint) * (1 - part) / n;
+    bins[HUES + k + 1] += (1 - tint) * part / n;
+  }
+  return bins;
 }
 
-/** Picks who was tagged. With one other person left there is nobody to confuse them with. */
-export function whoIs(colour, others) {
-  const alive = others.filter((o) => o.alive);
-  const match = alive.find((o) => o.vest === colour);
-  if (match) return match;
-  return alive.length === 1 ? alive[0] : null;
+export const blankHalf = () => new Array(HALF).fill(0);
+export const averageLook = (looks) => {
+  // Legs can drop out of frame, so each half is averaged over the samples that saw it.
+  const half = (from) => {
+    const parts = looks.map((l) => l.slice(from, from + HALF)).filter((p) => p.some((v) => v > 0));
+    return parts.length ? blankHalf().map((_, i) => parts.reduce((n, p) => n + p[i], 0) / parts.length) : blankHalf();
+  };
+  return [...half(0), ...half(HALF)];
+};
+export const validLook = (l) => Array.isArray(l) && l.length === LOOK_SIZE
+  && l.every((v) => Number.isFinite(v) && v >= 0 && v <= 1.01) && l.slice(0, HALF).some((v) => v > 0);
+
+/** 0 (nothing alike) to 1 (same clothes). Legs count only when both looks include them. */
+export function likeness(a, b) {
+  const shared = (from) => { let n = 0; for (let i = from; i < from + HALF; i++) n += Math.min(a[i], b[i]); return n; };
+  const legs = (l) => l.slice(HALF).some((v) => v > 0);
+  return legs(a) && legs(b) ? shared(0) * 0.65 + shared(HALF) * 0.35 : shared(0);
+}
+
+export const TOO_ALIKE = 0.75;
+
+/** Which scanned player this is, or null when nobody fits or two fit equally well. */
+export function recognise(look, players) {
+  const ranked = players.filter((p) => p.look).map((p) => ({ p, s: likeness(look, p.look) })).sort((a, b) => b.s - a.s);
+  if (!ranked.length || ranked[0].s < (ranked.length === 1 ? 0.35 : 0.45)) return null;
+  return ranked[1] && ranked[0].s - ranked[1].s < 0.07 ? null : ranked[0].p;
 }

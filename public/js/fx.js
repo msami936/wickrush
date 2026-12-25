@@ -38,7 +38,31 @@ export class Fx {
     return [w, h];
   }
 
-  draw(now, { family, level, reload, steady, locked, practice }) {
+  /** Side brackets and a name over each person the camera has recognised. */
+  people(tags, video, zoom) {
+    const { clientWidth: w, clientHeight: h } = this.c, g = this.g;
+    const s = Math.max(w / video.videoWidth, h / video.videoHeight) * zoom;
+    const X = (x) => w / 2 + (x - 0.5) * video.videoWidth * s, Y = (y) => h / 2 + (y - 0.5) * video.videoHeight * s;
+    g.font = '700 16px "Avenir Next Condensed","Bahnschrift",sans-serif'; g.textAlign = 'center'; g.lineWidth = 3;
+    for (const { box, name, colour } of tags) {
+      const [x0, x1, y0, y1] = [X(box.x0) - 12, X(box.x1) + 12, Y(box.y0) - 22, Y(box.y1) + 8];
+      g.strokeStyle = colour;
+      for (const [x, d] of [[x0, 12], [x1, -12]]) { g.beginPath(); g.moveTo(x + d, y0); g.lineTo(x, y0 + 12); g.lineTo(x, y1 - 12); g.lineTo(x + d, y1); g.stroke(); }
+      const tw = g.measureText(name).width + 16, ty = Math.max(150, y0 - 8);
+      g.fillStyle = colour; g.fillRect((x0 + x1 - tw) / 2, ty - 18, tw, 24);
+      g.fillStyle = C.deep; g.fillText(name, (x0 + x1) / 2, ty);
+    }
+  }
+
+  scan(now, tags, video, progress, locked) {
+    const [w, h] = this.size(), g = this.g;
+    g.clearRect(0, 0, w, h);
+    if (video.videoWidth) this.people(tags, video, 1);
+    g.lineWidth = 7; g.strokeStyle = '#0f211ecc'; g.beginPath(); g.arc(w / 2, h / 2, 44, 0, 7); g.stroke();
+    g.strokeStyle = locked ? C.gold : C.paper; g.beginPath(); g.arc(w / 2, h / 2, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, progress)); g.stroke();
+  }
+
+  draw(now, { family, level, reload, steady, locked, practice, tags = [], video }) {
     const [w, h] = this.size(), g = this.g, cx = w / 2, cy = h / 2;
     g.clearRect(0, 0, w, h);
     const kick = Math.max(0, 1 - (now - this.shotAt) / 140), zoom = steady ? 1.6 : 1;
@@ -46,6 +70,7 @@ export class Fx {
       const p = practice.project(m, w, h);
       this.moth(g, cx + (p.x - cx) * zoom, cy + (p.y - cy) * zoom, p.r * zoom, now, m);
     }
+    if (video?.videoWidth) this.people(tags, video, zoom);
     const s = Math.min(1.35, Math.max(0.75, h / 720)), k = calm.matches ? 0 : kick;
     const lx = cx + (steady ? 0 : Math.min(120, w * 0.2)), ly = h - 132 * s + k * 16;
     if (kick > 0) {

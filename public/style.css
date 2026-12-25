@@ -19,8 +19,6 @@ button.plain { background:none; color:var(--mute); } button:disabled { opacity:.
 :focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
 .stack { display:grid; gap:10px; } #join { display:grid; grid-template-columns:1fr 1fr; gap:10px; } #code { text-transform:uppercase; }
 .row,.bar { display:flex; justify-content:space-between; align-items:center; gap:12px; } .row b { color:var(--gold); }
-.vests { display:flex; gap:8px; margin-top:8px; } .vests button { flex:1; min-height:46px; padding:0; border:3px solid transparent; }
-.vests button[aria-pressed=true] { border-color:var(--gold); outline:3px solid var(--ink); outline-offset:-7px; }
 .code { font:800 44px/1 var(--head); letter-spacing:.1em; color:var(--gold); }
 #emitters,#players,#scores { display:grid; gap:2px; }
 #emitters li { display:grid; grid-template-columns:1fr auto; gap:4px 12px; align-items:center; padding:14px 0; border-bottom:2px solid var(--moss); }
@@ -49,3 +47,6 @@ dialog p { margin:14px 0; } dialog button { width:100%; }
 #track em { position:absolute; left:45%; width:20%; height:100%; background:var(--gold); } #track.used em { background:var(--mute); } #track u { position:absolute; width:4px; height:100%; background:var(--paper); }
 @media (max-height:480px) { #msg { margin-top:4vh; } .controls { grid-template-columns:84px minmax(150px,220px) 92px; justify-content:space-between; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+.row b { text-align:right; } .row:disabled { opacity:1; } #players button { min-height:44px; min-width:92px; } #players button.todo { background:var(--gold); color:var(--ink); }
+.scanning .controls,.scanning #energy,.scanning #clock,.scanning #rivals { display:none; } .scanning .top { grid-template-columns:1fr; justify-items:end; }
+.scanning #msg { margin:auto auto 6vh; }

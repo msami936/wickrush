@@ -13,12 +13,14 @@ test('two phones over HTTP: join, play, run dry, refill, and hit again', async (
   const post = async (path, data) => { const r = await fetch(base + path, { method: 'POST', body: JSON.stringify(data) }); return { status: r.status, ...(await r.json()) }; };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  const a = await post('/api/create', { name: 'A', vest: 'red', emitter: 'taper' });
-  const b = await post('/api/join', { code: a.code.toLowerCase(), name: 'B', vest: 'red' });
+  const a = await post('/api/create', { name: 'A', emitter: 'taper' });
+  const b = await post('/api/join', { code: a.code.toLowerCase(), name: 'B' });
   assert.equal((await post('/api/join', { code: '????' })).status, 404);
   for (const p of [a, b]) await fetch(`${base}/api/stream?token=${p.token}`, { signal: stop.signal });
   const room = app.rooms.get(a.code);
-  assert.notEqual(room.players.get(a.id).vest, room.players.get(b.id).vest);
+  const look = Array.from({ length: 30 }, (_, i) => (i % 15 ? 0 : 1));
+  await post('/api/act', { token: a.token, acts: [{ t: 'scan', id: b.id, look }] });
+  await post('/api/act', { token: b.token, acts: [{ t: 'scan', id: a.id, look }] });
 
   await post('/api/act', { token: b.token, acts: [{ t: 'ready', on: true }] });
   await post('/api/act', { token: a.token, acts: [{ t: 'start' }] });

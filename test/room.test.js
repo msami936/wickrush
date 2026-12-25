@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Room, COUNTDOWN, MATCH_MS, GRACE_MS } from '../shared/room.js';
 
-function live(n = 2, mode = 'solo', emitter = 'taper') {
+const look = Array.from({ length: 30 }, (_, i) => (i % 15 ? 0 : 1));
+function live(n = 2, mode = 'solo', emitter = 'taper', endless = false) {
   const r = new Room('TEST');
   for (let i = 0; i < n; i++) {
     r.join({ id: `p${i}`, name: `P${i}`, emitter }, 0);
     r.setOnline(`p${i}`, true, 0);
     r.act(`p${i}`, { t: 'ready', on: true }, 0);
   }
+  for (let i = 0; i < n; i++) r.act(`p${(i + 1) % n}`, { t: 'scan', id: `p${i}`, look }, 0);
+  r.act('p0', { t: 'endless', on: endless }, 0);
   r.act('p0', { t: 'mode', mode }, 0);
   r.act('p0', { t: 'start' }, 0);
   r.tick(COUNTDOWN);
@@ -55,4 +58,27 @@ test('time limit settles on energy, and dropping out ends a duel', () => {
   b.setOnline('p1', false, 10_000);
   b.tick(10_001 + GRACE_MS);
   assert.equal(b.winner.id, 'p0');
+});
+
+test('a match waits until everyone is scanned by someone else', () => {
+  const r = new Room('TEST');
+  for (const id of ['a', 'b']) { r.join({ id }, 0); r.act(id, { t: 'ready', on: true }, 0); }
+  r.act('a', { t: 'scan', id: 'a', look }, 0);
+  r.act('a', { t: 'scan', id: 'b', look: ['x'] }, 0);
+  assert.ok([...r.players.values()].every((p) => p.look === null));
+  r.act('a', { t: 'scan', id: 'b', look }, 0);
+  assert.equal(r.canStart(), false);
+  r.act('b', { t: 'scan', id: 'a', look }, 0);
+  assert.equal(r.canStart(), true);
+});
+
+test('no-reload rooms never run dry, and only the host can switch', () => {
+  const r = live(2, 'solo', 'comet', true);
+  for (let i = 0; i < 20; i++) r.act('p0', { t: 'shot' }, 10_000 + i * 1400);
+  assert.equal(r.players.get('p0').shots, 20);
+  assert.deepEqual(r.charge('p0', 50_000), { ammo: 4, left: null });
+  const other = new Room('TEST');
+  other.join({ id: 'a' }, 0); other.join({ id: 'b' }, 0);
+  other.act('b', { t: 'endless', on: true }, 0);
+  assert.equal(other.endless, false);
 });

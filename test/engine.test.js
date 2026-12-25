@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EMITTERS, newCharge, fire, startReload, trim, settle, damageFor, MAX_ENERGY } from '../shared/engine.js';
-import { zoneAt, shirtColour, whoIs, VESTS } from '../shared/aim.js';
+import { zoneAt, colours, blankHalf, recognise, likeness, averageLook, validLook, TOO_ALIKE } from '../shared/aim.js';
 
 for (const e of EMITTERS) test(`${e.name} empties, refills itself and fires again, three times over`, () => {
   const c = newCharge(e.id);
@@ -58,13 +58,37 @@ test('aim finds crown, core, limb and a miss', () => {
   assert.equal(z(.05, .9), null);
 });
 
-test('every shirt colour reads as itself; an unclear one is not guessed', () => {
-  for (const [name, hex] of Object.entries(VESTS)) {
-    const n = parseInt(hex.slice(1), 16);
-    assert.equal(shirtColour(n >> 16, (n >> 8) & 255, n & 255), name);
-  }
-  const two = [{ vest: 'red', alive: true }, { vest: 'blue', alive: true }];
-  assert.equal(whoIs('blue', two), two[1]);
-  assert.equal(whoIs(null, two), null);
-  assert.equal(whoIs(null, two.slice(0, 1)), two[0]);
+test('an endless lantern keeps firing and never reloads', () => {
+  const c = newCharge('comet', true);
+  for (let i = 0; i < 200; i++) assert.ok(fire(c, i * 1400).ok);
+  assert.equal(c.reloadUntil, null);
+  assert.equal(fire(c, 199 * 1400 + 10).why, 'cooling');
+});
+
+const cloth = (r, g, b, light = 1) => colours(Array.from({ length: 144 }, (_, i) => {
+  const k = light * (0.85 + 0.3 * ((i * 7) % 12) / 12); // folds and shading
+  return [r * k, g * k, b * k].map((v) => Math.min(255, v)).concat(255);
+}).flat());
+const outfit = (top, legs, light) => [...cloth(...top, light), ...(legs ? cloth(...legs, light) : blankHalf())];
+
+test('scanned players are recognised again in brighter and dimmer light', () => {
+  const [red, navy, denim, grey, black] = [[190, 40, 35], [35, 45, 110], [70, 95, 140], [130, 130, 132], [28, 28, 30]];
+  const players = [
+    { id: 'a', look: outfit(red, denim) }, { id: 'b', look: outfit(navy, black) },
+    { id: 'c', look: outfit(grey, denim) }, { id: 'd', look: outfit(black, grey) },
+  ];
+  const tops = { a: [red, denim], b: [navy, black], c: [grey, denim], d: [black, grey] };
+  for (const light of [0.8, 1, 1.2]) for (const p of players)
+    assert.equal(recognise(outfit(...tops[p.id], light), players)?.id, p.id, `${p.id} at ${light}`);
+  assert.equal(recognise(outfit(red, null), players)?.id, 'a', 'legs hidden');
+  assert.equal(recognise(outfit([60, 170, 70], [60, 170, 70]), players), null, 'a stranger');
+});
+
+test('players dressed the same are flagged, never guessed', () => {
+  const same = outfit([190, 40, 35], [70, 95, 140]);
+  assert.ok(likeness(same, same) > TOO_ALIKE);
+  assert.equal(recognise(same, [{ look: same }, { look: same }]), null);
+  assert.ok(validLook(averageLook([same, outfit([190, 40, 35], null)])));
+  assert.equal(validLook(same.slice(1)), false);
+  assert.equal(validLook(same.map(() => NaN)), false);
 });
