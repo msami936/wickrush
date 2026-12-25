@@ -10,10 +10,12 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node server/index.js --http",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node scripts/build-site.js"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.5.0",
+    "peerjs": "^1.5.5",
     "selfsigned": "^5.5.0"
   }
 }

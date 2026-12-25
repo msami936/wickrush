@@ -1,10 +1,20 @@
 # Wickrush
 
-Light tag for 2-6 people using phone cameras. Point your lantern at a friend and flash. It runs in the browser on iPhone and Android, with one computer hosting the room.
+Light tag for 2-6 people using phone cameras. Point your lantern at a friend and flash. It runs in the browser on iPhone and Android.
+
+**Play online: https://msami936.github.io/wickrush/**
 
 Wickrush is an original game with its own name, art, sounds and code.
 
-## Play
+## Play online
+
+Open the link on every phone. One person starts a room and the others enter its code. The host's phone runs the room, so the host must keep the page open.
+
+Phones find each other through the free public [PeerJS](https://peerjs.com) service, then connect directly where they can. Some mobile networks block this. If joining fails, put the phones on the same Wi-Fi.
+
+Every push to `main` republishes the site through `.github/workflows/pages.yml`.
+
+## Play from your own computer
 
 1. Install [Node.js](https://nodejs.org) 20 or newer, then run `npm install` and `npm start`.
 2. Put every phone on the same Wi-Fi as the computer and open the `https://` "Phones" address it prints.
@@ -44,7 +54,7 @@ The server runs the same rules as the phones and has the final say on charge, fi
 
 ## Work on it
 
-`npm run dev` serves plain HTTP on port 8080, where the camera only works on `localhost`. `npm test` runs the tests. Set `PORT` to change the port.
+`npm run dev` serves plain HTTP on port 8080, where the camera only works on `localhost`. `npm test` runs the tests. `npm run build` makes the online version in `dist/`. Set `PORT` to change the port.
 
 | Folder | What's there |
 | --- | --- |

@@ -1,4 +1,4 @@
-import { emitter } from '/shared/engine.js';
+import { emitter } from '../shared/engine.js';
 export const PRACTICE_MS = 60_000;
 const FOV = 60; // degrees across the longer screen side
 const wrap = (d) => ((d + 540) % 360) - 180;

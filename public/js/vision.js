@@ -1,4 +1,4 @@
-import { zoneAt, colours, blankHalf } from '/shared/aim.js';
+import { zoneAt, colours, blankHalf } from '../shared/aim.js';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 function boxOf(pose) {
@@ -25,8 +25,8 @@ export class Vision {
 
   load() {
     this.loading ??= (async () => {
-      const { FilesetResolver, PoseLandmarker } = await import('/vendor/vision_bundle.mjs');
-      const files = await FilesetResolver.forVisionTasks('/vendor/wasm');
+      const { FilesetResolver, PoseLandmarker } = await import('../vendor/vision_bundle.mjs');
+      const files = await FilesetResolver.forVisionTasks(new URL('../vendor/wasm', import.meta.url).href);
       const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: 5 });
       this.model = await make('GPU').catch(() => make('CPU'));
     })().catch((e) => { this.loading = null; throw e; });

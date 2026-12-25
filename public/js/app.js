@@ -1,5 +1,5 @@
-import { EMITTERS, emitter, newCharge, fire, settle, startReload, trim, reloadProgress, MAX_ENERGY } from '/shared/engine.js';
-import { recognise, averageLook, likeness, TOO_ALIKE } from '/shared/aim.js';
+import { EMITTERS, emitter, newCharge, fire, settle, startReload, trim, reloadProgress, MAX_ENERGY } from '../shared/engine.js';
+import { recognise, averageLook, likeness, TOO_ALIKE } from '../shared/aim.js';
 import { Link } from './net.js';
 import { Vision } from './vision.js';
 import { Practice, PRACTICE_MS } from './practice.js';
